@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>首爾冬日聖誕之旅｜2026.12.10 – 12.14 互動行程地圖</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .leaflet-container {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      z-index: 10;
+    }
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">首爾 5 日 4 夜冬日行程表</h1>
+          <p class="text-xs text-slate-300">2026年12月10日 (四) – 12月14日 (一)｜明洞中心天空花園酒店</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-flight-info" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+          <i data-lucide="plane" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>航班 &amp; 酒店</span>
+        </button>
+        <button id="btn-export" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>匯出／備份</span>
+        </button>
+        <button id="btn-add-stop" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>新增行程</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Day Selector Tabs -->
+    <div class="bg-slate-900/95 border-t border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2" id="day-tabs">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-4 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Column: Controls + Itinerary List -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      <!-- Day Summary & Filters -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="current-day-title" class="text-base font-bold text-slate-900"></h2>
+            <p id="current-day-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span id="day-progress-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium"></span>
+            <button id="btn-reset-default" class="text-slate-400 hover:text-rose-600 underline text-xs transition" title="恢復原本建議行程">重設預設</button>
+          </div>
+        </div>
+
+        <!-- Category Filter Chips & Search -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 min-w-[180px]">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="search-input" type="text" placeholder="搜尋店名、地區或備註..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" />
+          </div>
+          <div class="flex items-center gap-1 flex-wrap" id="category-filters">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Important 2026 Tips Banner -->
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+        <i data-lucide="lightbulb" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+        <div class="space-y-1">
+          <p><span class="font-semibold">行程排程小貼士：</span>已將<span class="font-semibold">汗蒸幕（Day 2）</span>排喺<span class="font-semibold">弘大醫美（Day 4）</span>之前，避免做完醫美唔可以焗桑拿。另外韓國自 2026 年 1 月起已取消醫美退稅，預約時記得問清楚報價係咪已包 10% VAT。</p>
+        </div>
+      </div>
+
+      <!-- Itinerary Cards Container -->
+      <div id="itinerary-list" class="flex flex-col gap-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Right Column: Sticky Interactive Map + Quick Checklist -->
+    <aside class="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-[116px]">
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4 text-rose-600"></i>
+            <span class="text-sm font-bold text-slate-800">行程地圖</span>
+            <span id="map-pin-count" class="text-xs text-slate-500"></span>
+          </div>
+          <button id="btn-fit-map" class="text-xs font-medium text-rose-600 hover:text-rose-700 flex items-center gap-1">
+            <i data-lucide="maximize-2" class="w-3 h-3"></i>
+            <span>縮放全覽</span>
+          </button>
+        </div>
+        <div id="map" class="w-full h-[360px] md:h-[460px] bg-slate-100"></div>
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>點擊卡片可定位地圖；喺韓國導航建議用 Naver Map</span>
+          <a href="https://map.naver.com/" target="_blank" rel="noopener noreferrer" class="text-emerald-600 font-semibold hover:underline">開啟 Naver Map ↗</a>
+        </div>
+      </div>
+
+      <!-- Wishlist Coverage Tracker -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">心願清單覆蓋檢查</h3>
+        <div id="wishlist-tracker" class="grid grid-cols-2 gap-2 text-xs">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Add / Edit Stop Modal -->
+  <div id="stop-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">新增行程項目</h3>
+        <button id="btn-close-modal" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="stop-form" class="p-5 space-y-3.5 max-h-[80vh] overflow-y-auto">
+        <input type="hidden" id="form-stop-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">日期</label>
+            <select id="form-day" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500">
+              <option value="day1">Day 1 (12/10 四)</option>
+              <option value="day2">Day 2 (12/11 五)</option>
+              <option value="day3">Day 3 (12/12 六)</option>
+              <option value="day4">Day 4 (12/13 日)</option>
+              <option value="day5">Day 5 (12/14 一)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">時間</label>
+            <input id="form-time" type="text" placeholder="例如 14:30" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">地點 / 店舖名稱</label>
+          <input id="form-name" type="text" placeholder="例如：倫敦貝果博物館 安國店" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">分類</label>
+            <select id="form-category" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500">
+              <option value="美食">美食</option>
+              <option value="購物">購物</option>
+              <option value="景點">景點打卡</option>
+              <option value="醫美">醫美</option>
+              <option value="放鬆">汗蒸幕</option>
+              <option value="交通住宿">交通／住宿</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">地區（自動定位地圖）</label>
+            <select id="form-area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500">
+              <option value="明洞">明洞 Myeongdong</option>
+              <option value="弘大">弘大 Hongdae</option>
+              <option value="聖水洞">聖水洞 Seongsu</option>
+              <option value="漢南洞">漢南洞 Hannam</option>
+              <option value="安國／景福宮">安國／景福宮</option>
+              <option value="鍾路／廣藏市場">鍾路／廣藏市場</option>
+              <option value="東大門">東大門 Dongdaemun</option>
+              <option value="汝矣島">汝矣島 Yeouido</option>
+              <option value="龍山">龍山 Yongsan</option>
+              <option value="首爾大公園">首爾大公園 Gwacheon</option>
+              <option value="蠶室">蠶室 Jamsil</option>
+              <option value="仁川機場">仁川機場 ICN</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">地圖搜尋關鍵字（韓文／英文，方便一鍵開 Naver Map）</label>
+          <input id="form-query" type="text" placeholder="例如：런던베이글뮤지엄 안국" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">注意事項／營業時間／必買必食</label>
+          <textarea id="form-notes" rows="3" placeholder="例如：建議 CatchTable 遠端取籌、留意 Break Time..." class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="btn-cancel-modal" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">取消</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg shadow-sm transition">儲存行程</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Flight & Hotel Info Modal -->
+  <div id="info-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">機票與酒店資料</h3>
+        <button id="btn-close-info" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-100 space-y-2">
+          <div class="font-bold text-sky-900 flex items-center gap-1.5">
+            <i data-lucide="plane-takeoff" class="w-4 h-4"></i>
+            <span>航班資訊（已出票）</span>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5">
+            <p><span class="font-semibold">去程 12月10日 (四)：</span>HX628｜香港 (HKG) 08:55 → 首爾仁川 (ICN) 13:30</p>
+            <p><span class="font-semibold">回程 12月14日 (一)：</span>HX629｜首爾仁川 (ICN) 14:30 → 香港 (HKG) 17:45</p>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-100 space-y-2">
+          <div class="font-bold text-rose-900 flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-4 h-4"></i>
+            <span>住宿資訊（4晚・標準雙人床房）</span>
+          </div>
+          <p class="font-semibold text-slate-900">天空花園酒店明洞中心店 (Hotel Skypark Central Myeongdong)</p>
+          <p>韓文地址：서울특별시 중구 명동9길 16</p>
+          <p>Check-in：15:00 後｜Check-out：12:00 前</p>
+          <p class="text-slate-500">鄰近地鐵乙支路入口站（步行約4分鐘）及明洞站（步行約5分鐘），樓下有 7-Eleven，位置極方便！</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Import Modal -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">匯出／備份行程資料</h3>
+        <button id="btn-close-export" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <p class="text-slate-600">你嘅修改會自動儲存在呢個瀏覽器。如果想備份或者將改完嘅行程傳返俾我再幫你優化，可以複製以下 JSON 資料：</p>
+        <textarea id="export-textarea" rows="8" readonly class="w-full p-3 font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <span id="copy-status" class="text-emerald-600 font-medium"></span>
+          <div class="flex gap-2">
+            <button id="btn-copy-json" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg transition">複製全部</button>
+            <button id="btn-download-json" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition">下載 .json</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+  <script>
+    const AREA_COORDS = {
+      '明洞': [37.5635, 126.9845],
+      '弘大': [37.5568, 126.9238],
+      '聖水洞': [37.5446, 127.0560],
+      '漢南洞': [37.5347, 127.0025],
+      '安國／景福宮': [37.5776, 126.9769],
+      '鍾路／廣藏市場': [37.5700, 126.9995],
+      '東大門': [37.5665, 127.0074],
+      '汝矣島': [37.5259, 126.9284],
+      '龍山': [37.5298, 126.9648],
+      '首爾大公園': [37.43056, 127.01722],
+      '蠶室': [37.5133, 127.1025],
+      '仁川機場': [37.4602, 126.4407]
+    };
+
+    const CATEGORY_STYLES = {
+      '美食': { bg: 'bg-orange-100 text-orange-800 border-orange-200', color: '#ea580c' },
+      '購物': { bg: 'bg-pink-100 text-pink-800 border-pink-200', color: '#db2777' },
+      '景點': { bg: 'bg-indigo-100 text-indigo-800 border-indigo-200', color: '#4f46e5' },
+      '醫美': { bg: 'bg-purple-100 text-purple-800 border-purple-200', color: '#9333ea' },
+      '放鬆': { bg: 'bg-teal-100 text-teal-800 border-teal-200', color: '#0d9488' },
+      '交通住宿': { bg: 'bg-slate-100 text-slate-700 border-slate-200', color: '#475569' }
+    };
+
+    const DAYS_META = [
+      { id: 'all', label: '全部 5 日', short: '全部', subtitle: '一次過瀏覽 12/10 – 12/14 全部已安排地點' },
+      { id: 'day1', label: 'Day 1｜12/10 (四)', short: 'D1 12/10', subtitle: '抵韓 Check-in・明洞 Daiso / Olive Young 爆買・新世界聖誕燈光秀' },
+      { id: 'day2', label: 'Day 2｜12/11 (五)', short: 'D2 12/11', subtitle: '廣藏市場生牛肉章魚・光化門聖誕市集開幕・東大門一隻雞 & 汗蒸幕' },
+      { id: 'day3', label: 'Day 3｜12/12 (六)', short: 'D3 12/12', subtitle: '首爾大公園天空纜車・龍山寶可夢・現代百貨聖誕村・米芝蓮燒肉' },
+      { id: 'day4', label: 'Day 4｜12/13 (日)', short: 'D4 12/13', subtitle: '弘大醫美變靚・藥局 & Olive Young 補貨・最後韓牛/雞湯大餐' },
+      { id: 'day5', label: 'Day 5｜12/14 (一)', short: 'D5 12/14', subtitle: '酒店 Check-out・仁川機場退稅 & 返港 (HX629)' }
+    ];
+
+    const DEFAULT_ITINERARY = [
+      // DAY 1
+      {
+        id: 'd1-1', day: 'day1', time: '13:30', name: '抵達仁川國際機場 (HX628) → 前往明洞',
+        area: '仁川機場', category: '交通住宿', lat: 37.4602, lng: 126.4407,
+        query: 'Incheon International Airport Terminal 1',
+        notes: '08:55 香港起飛，13:30 抵韓。建議機場買/增值 T-money 或 Climate Card，搭 6015 機場巴士直達明洞（乙支路入口／明洞站），或搭 AREX 轉地鐵。',
+        done: false
+      },
+      {
+        id: 'd1-2', day: 'day1', time: '15:30', name: '天空花園酒店明洞中心店 Check-in',
+        area: '明洞', category: '交通住宿', lat: 37.5635, lng: 126.9845,
+        query: 'Hotel Skypark Central Myeongdong 서울특별시 중구 명동9길 16',
+        notes: '15:00 後可辦理入住，12:00 前退房。地址：서울특별시 중구 명동9길 16。行出門口就係明洞商圈，極方便放低戰利品。',
+        done: false
+      },
+      {
+        id: 'd1-3', day: 'day1', time: '16:30', name: '明洞 Daiso 12層旗艦店 + Olive Young + 藥局',
+        area: '明洞', category: '購物', lat: 37.5612, lng: 126.9852,
+        query: '다이소 명동역점 서울특별시 중구 명동8길 27',
+        notes: 'Daiso 營業時間 10:00–22:00（서울특별시 중구 명동8길 27）。貼士：直接搭電梯上 12 樓再逐層行落嚟最省力！記得帶護照，Daiso 同 Olive Young 滿額都可以即場退稅。',
+        done: false
+      },
+      {
+        id: 'd1-4', day: 'day1', time: '18:30', name: '晚餐：王妃家 (Wangbijib) 明洞中央店 燒肉',
+        area: '明洞', category: '美食', lat: 37.5618, lng: 126.9838,
+        query: '왕비집 명동중앙점 서울 중구 명동8나길 45',
+        notes: '營業時間 11:30–23:00（Last Order 21:00）。明洞有多間分店，本店只限 Walk-in，中央店（45 Myeongdong 8na-gil）及 2 號店可提前網上預約，有專人代烤好方便。',
+        done: false
+      },
+      {
+        id: 'd1-5', day: 'day1', time: '20:30', name: '聖誕打卡：明洞新世界百貨燈光秀 (Shinsegae Square)',
+        area: '明洞', category: '景點', lat: 37.5609, lng: 126.9810,
+        query: '신세계백화점 본점 서울 중구 소공로 63',
+        notes: '2026 聖誕季（11/6–1/31）主題「Send your Holiday Wishes」巨型 3D 外牆螢幕燈光秀！最佳影相位喺對面會賢地下購物中心出口行人路，順道可睇埋對面樂天百貨「Dream Light Garden」聖誕裝置。',
+        done: false
+      },
+
+      // DAY 2
+      {
+        id: 'd2-1', day: 'day2', time: '10:30', name: '廣藏市場・富村生牛肉 (Buchon Yukhoe) 食生牛肉＆生章魚',
+        area: '鍾路／廣藏市場', category: '美食', lat: 37.5700, lng: 126.9995,
+        query: '부촌육회 서울특별시 종로구 종로 200-12',
+        notes: '米芝蓮必比登名店，地址：서울특별시 종로구 종로 200-12。營業時間 10:00–21:30（注意平日 16:00–17:00 有午休！）。必點「肉膾＋生章魚」(육회낙지탕탕이)，建議 11 點前到避開午市人龍；門口可用電話/現場排隊機攞飛。',
+        done: false
+      },
+      {
+        id: 'd2-2', day: 'day2', time: '13:00', name: '光化門廣場聖誕市集 & 清溪川首爾燈會',
+        area: '安國／景福宮', category: '景點', lat: 37.5725, lng: 126.9769,
+        query: '광화문광장 서울특별시 종로구 세종대로 172',
+        notes: '2026 光化門聖誕市集正正喺 12月11日開幕！有 15 米巨型聖誕樹、歐陸木屋攤位同熱紅酒，行完可以沿清溪川散步睇首爾燈會（建議黃昏亮燈時段再行多轉氣氛更正）。',
+        done: false
+      },
+      {
+        id: 'd2-3', day: 'day2', time: '15:30', name: '下午茶／早晚餐備選：土俗村蔘雞湯 (Tosokchon)',
+        area: '安國／景福宮', category: '美食', lat: 37.5776, lng: 126.9716,
+        query: '토속촌삼계탕 서울특별시 종로구 자하문로5길 5',
+        notes: '營業時間 10:00–22:00（Last Order 21:00，全年無休）。如果中午廣藏市場食得唔算太飽，行完景福宮／西村可以嚟飲碗熱人蔘雞湯（約 20,000 KRW），仲會附送一小杯人蔘酒。',
+        done: false
+      },
+      {
+        id: 'd2-4', day: 'day2', time: '18:30', name: '晚餐：陳玉華一隻雞 (東大門)',
+        area: '東大門', category: '美食', lat: 37.5707, lng: 127.0059,
+        query: '진옥화할매원조닭한마리 서울특별시 종로구 종로40가길 18',
+        notes: '營業時間 10:30–01:00（Last Order 23:30，全年無休）。必加年糕、薯仔，食到尾一定要落刀削麵 (칼국수) 吸晒啲蒜香雞湯精華！食飯時間多人，可以先攞號碼牌再行附近。',
+        done: false
+      },
+      {
+        id: 'd2-5', day: 'day2', time: '20:30', name: '男友指定：SPAREX 汗蒸幕 (東大門 Good Morning City 店)',
+        area: '東大門', category: '放鬆', lat: 37.5665, lng: 127.0074,
+        query: '스파렉스 굿모닝시티 서울특별시 중구 장충단로 247',
+        notes: '24 小時營業（DDP 東大門歷史文化公園站 14 號出口 B3-B4）。特登排喺醫美前去！注意事項：03:00–06:00 為清潔時間；女湯風筒需自備 200 韓元硬幣；可體驗搓澡、飲甜米露 (Sikhye) 同食烤蛋。',
+        done: false
+      },
+
+      // DAY 3
+      {
+        id: 'd3-1', day: 'day3', time: '10:00', name: '首爾大公園天空纜車 (Seoul Grand Park Sky Lift)',
+        area: '首爾大公園', category: '景點', lat: 37.43056, lng: 127.01722,
+        query: '서울대공원 리프트 경기도 과천시 대공원광장로 102',
+        notes: '明洞站搭地鐵 4 號線直達「大公園站」約 35 分鐘。12 月冬季時間：1 號線 10:00–17:30、2 號線（動物園內）10:00–16:40，記得喺結束前 20 分鐘上車。特別提醒：舊式露天吊椅預定 2026 年 12 月底退役改建纜車，今次係最後機會體驗！山上好凍，務必戴帽同手套。',
+        done: false
+      },
+      {
+        id: 'd3-2', day: 'day3', time: '13:30', name: '男友朝聖：龍山 I\'Park Mall 寶可夢商店 (Pokémon Card Shop)',
+        area: '龍山', category: '景點', lat: 37.5298, lng: 126.9648,
+        query: '아이파크몰 용산점 서울특별시 용산구 한강대로23길 55',
+        notes: '位於龍山站 Living Mall 8 樓（商場週六 10:30–21:00）。注意：如果遇上限定卡牌發售日，現場可能好早就要取籌／排 QR 輪候；平時亦可以逛商場其他動漫精品同食 Lunch。',
+        done: false
+      },
+      {
+        id: 'd3-3', day: 'day3', time: '16:30', name: '聖誕必去：The Hyundai Seoul (現代百貨首爾店) 聖誕村',
+        area: '汝矣島', category: '景點', lat: 37.5259, lng: 126.9284,
+        query: '더현대 서울 서울특별시 영등포구 여의대로 108',
+        notes: '2026 H-Village 聖誕村展期 11/10–12/31，位於 5 樓 Sounds Forest。貼士：聖誕村入場通常需提前預約或現場掃 QR 取候位籌，週末非常爆場；即使入唔到村內，5-6 樓俯瞰全景一樣好靚，B2 仲有超多潮牌店。',
+        done: false
+      },
+      {
+        id: 'd3-4', day: 'day3', time: '19:30', name: '晚餐：金豬食堂 (Geumdwaeji Sikdang) 炭火燒肉',
+        area: '東大門', category: '美食', lat: 37.5572, lng: 127.0117,
+        query: '금돼지식당 서울특별시 중구 다산로 149',
+        notes: '米芝蓮必比登超人氣燒肉（藥水站，11:30–23:00，서울특별시 중구 다산로 149）。強烈建議用 CatchTable App 預早遠端取位，唔使現場乾等；必點帶骨五花肉同泡菜鍋！',
+        done: false
+      },
+
+      // DAY 4
+      {
+        id: 'd4-1', day: 'day4', time: '11:00', name: '弘大醫美行程（如 Lienjang 麗延長弘大店）',
+        area: '弘大', category: '醫美', lat: 37.5568, lng: 126.9238,
+        query: '리엔장성형외과 홍대점 서울특별시 마포구 양화로18길 3',
+        notes: '星期日營業時間約 11:00–17:00（必須提前透過官網／WhatsApp／LINE 預約，唔收 Walk-in）。2026 重點提醒：韓國自 2026/1/1 起已取消醫美退稅，問價時記得確認已包 10% VAT。做完唔好飲酒、唔好做劇烈運動或焗桑拿，做足防曬保濕！',
+        done: false
+      },
+      {
+        id: 'd4-2', day: 'day4', time: '13:30', name: '弘大逛街補貨：Olive Young 旗艦店、弘大藥局 & 商圈',
+        area: '弘大', category: '購物', lat: 37.5559, lng: 126.9245,
+        query: '올리브영 홍대타운 서울 마포구 홍익로 25',
+        notes: '做完醫美順路喺弘大藥局買皮膚修復霜（如 Rejuvenex / D-Panthenol）、暗瘡貼、維他命等，同埋喺 Olive Young 掃最後一批護膚品（記得帶護照即場退稅）。',
+        done: false
+      },
+      {
+        id: 'd4-3', day: 'day4', time: '18:00', name: '明洞／鍾路最後美食衝刺（補食燒肉／雞湯／夜市掃街）',
+        area: '明洞', category: '美食', lat: 37.5625, lng: 126.9855,
+        query: '명동길 서울 중구 명동',
+        notes: '留返一晚彈性時間！睇下頭幾日仲想食多餐韓牛燒肉、蔘雞湯定係喺明洞夜市掃街，仲可以最後衝刺買手信（如杏仁果、紫菜、零食）。',
+        done: false
+      },
+
+      // DAY 5
+      {
+        id: 'd5-1', day: 'day5', time: '09:30', name: '明洞早餐 & 最後執喼 Check-out',
+        area: '明洞', category: '交通住宿', lat: 37.5635, lng: 126.9845,
+        query: 'Hotel Skypark Central Myeongdong',
+        notes: '12:00 前退房，建議 11:00–11:15 左右出發去機場（車程約 60–75 分鐘，預留時間辦退稅同寄艙）。',
+        done: false
+      },
+      {
+        id: 'd5-2', day: 'day5', time: '12:30', name: '仁川機場 (ICN) 退稅・登機返港 (HX629)',
+        area: '仁川機場', category: '交通住宿', lat: 37.4602, lng: 126.4407,
+        query: 'Incheon International Airport Terminal 1',
+        notes: 'HX629 14:30 起飛，17:45 返抵香港。記得預早將未即場退稅嘅單據喺機場 Kiosk 掃描護照，過關後再去指定 Gate 領取退稅款項／免稅品！',
+        done: false
+      }
+    ];
+
+    const STORAGE_KEY = 'seoul_trip_2026_v1';
+    let itinerary = [];
+    let activeDay = 'day1';
+    let activeCategory = '全部';
+    let searchQuery = '';
+    let map = null;
+    let markersLayer = null;
+    let markerRefs = {};
+
+    function loadItinerary() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            itinerary = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      itinerary = JSON.parse(JSON.stringify(DEFAULT_ITINERARY));
+    }
+
+    function saveItinerary() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(itinerary));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([37.5635, 126.9845], 12);
+      L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function getFilteredItems() {
+      return itinerary.filter(item => {
+        const matchDay = activeDay === 'all' || item.day === activeDay;
+        const matchCat = activeCategory === '全部' || item.category === activeCategory;
+        const q = searchQuery.trim().toLowerCase();
+        const matchSearch = !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.area.toLowerCase().includes(q) ||
+          (item.notes && item.notes.toLowerCase().includes(q));
+        return matchDay && matchCat && matchSearch;
+      });
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('day-tabs');
+      container.innerHTML = DAYS_META.map(d => {
+        const isActive = d.id === activeDay;
+        const count = d.id === 'all' ? itinerary.length : itinerary.filter(i => i.day === d.id).length;
+        return `
+          <button data-day="${d.id}" class="day-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+            isActive ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          }">
+            <span>${d.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-rose-700 text-rose-100' : 'bg-slate-800 text-slate-400'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.day-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDay = btn.dataset.day;
+          renderAll();
+        });
+      });
+    }
+
+    function renderCategoryFilters() {
+      const cats = ['全部', '美食', '購物', '景點', '醫美', '放鬆', '交通住宿'];
+      const container = document.getElementById('category-filters');
+      container.innerHTML = cats.map(c => {
+        const isActive = c === activeCategory;
+        return `
+          <button data-cat="${c}" class="cat-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+            isActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+          }">${c}</button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.dataset.cat;
+          renderAll();
+        });
+      });
+    }
+
+    function renderWishlistTracker() {
+      const items = [
+        { label: '汗蒸幕 (男友)', keys: ['汗蒸幕', 'SPAREX'] },
+        { label: '寶可夢打卡 (男友)', keys: ['寶可夢', 'Pokémon'] },
+        { label: '弘大醫美', keys: ['醫美', 'Lienjang'] },
+        { label: 'Olive Young/藥局/Daiso', keys: ['Olive Young', 'Daiso', '藥局'] },
+        { label: '首爾大公園纜車', keys: ['纜車', '首爾大公園'] },
+        { label: '熱門聖誕打卡', keys: ['聖誕', '燈光秀', '聖誕村', '燈會'] },
+        { label: '廣藏市場生牛肉章魚', keys: ['生牛肉', '廣藏市場', '生章魚'] },
+        { label: '燒肉 & 雞湯', keys: ['燒肉', '一隻雞', '蔘雞湯'] }
+      ];
+      const allText = itinerary.map(i => `${i.name} ${i.notes}`).join(' ');
+      const container = document.getElementById('wishlist-tracker');
+      container.innerHTML = items.map(w => {
+        const covered = w.keys.some(k => allText.toLowerCase().includes(k.toLowerCase()));
+        return `
+          <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border ${covered ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-500'}">
+            <i data-lucide="${covered ? 'check-circle-2' : 'circle'}" class="w-3.5 h-3.5 shrink-0 ${covered ? 'text-emerald-600' : 'text-slate-400'}"></i>
+            <span class="truncate font-medium">${w.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderListAndMap() {
+      const meta = DAYS_META.find(d => d.id === activeDay);
+      document.getElementById('current-day-title').textContent = meta.label;
+      document.getElementById('current-day-subtitle').textContent = meta.subtitle;
+
+      const items = getFilteredItems();
+      const doneCount = items.filter(i => i.done).length;
+      document.getElementById('day-progress-badge').textContent = `已完成 ${doneCount} / ${items.length} 項`;
+      document.getElementById('map-pin-count').textContent = `(${items.length} 個地點)`;
+
+      const listEl = document.getElementById('itinerary-list');
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500 text-sm">
+            <p class="mb-2">呢個篩選條件暫時未有行程項目。</p>
+            <button id="empty-add-btn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增第一個地點
+            </button>
+          </div>
+        `;
+        const emptyBtn = document.getElementById('empty-add-btn');
+        if (emptyBtn) emptyBtn.addEventListener('click', () => openStopModal());
+      } else {
+        listEl.innerHTML = items.map((item, idx) => {
+          const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['景點'];
+          const naverUrl = `https://map.naver.com/p/search/${encodeURIComponent(item.query || item.name)}`;
+          const googleUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.query || item.name)}`;
+          const dayLabel = activeDay === 'all' ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-semibold">${DAYS_META.find(d => d.id === item.day)?.short || ''}</span>` : '';
+
+          return `
+            <div data-id="${item.id}" class="stop-card group bg-white rounded-2xl border ${item.done ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'} p-4 shadow-sm hover:border-rose-300 transition">
+              <div class="flex items-start gap-3">
+                <!-- Number Pin & Done Toggle -->
+                <div class="flex flex-col items-center gap-1.5 shrink-0">
+                  <button data-action="focus-map" data-id="${item.id}" class="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shadow-xs hover:scale-105 transition" style="background-color: ${catStyle.color}" title="喺地圖顯示">
+                    ${idx + 1}
+                  </button>
+                  <button data-action="toggle-done" data-id="${item.id}" class="w-6 h-6 rounded-md border flex items-center justify-center transition ${item.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent hover:border-emerald-500'}" title="標記為已去">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+
+                <!-- Main Info -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${dayLabel}
+                      <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">${escapeHtml(item.time)}</span>
+                      <span class="text-[11px] font-medium px-2 py-0.5 rounded-md border ${catStyle.bg}">${escapeHtml(item.category)}</span>
+                      <span class="text-[11px] text-slate-500 flex items-center gap-0.5">
+                        <i data-lucide="map-pin" class="w-3 h-3"></i>${escapeHtml(item.area)}
+                      </span>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex items-center gap-1">
+                      <button data-action="move-up" data-id="${item.id}" class="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100" title="上移">
+                        <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button data-action="move-down" data-id="${item.id}" class="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100" title="下移">
+                        <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button data-action="edit" data-id="${item.id}" class="p-1 text-slate-400 hover:text-blue-600 rounded hover:bg-blue-50" title="編輯">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button data-action="delete" data-id="${item.id}" class="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50" title="刪除">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <h3 class="text-sm font-bold text-slate-900 mt-1.5 ${item.done ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h3>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed whitespace-pre-line">${escapeHtml(item.notes || '')}</p>
+
+                  <!-- Map External Links -->
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button data-action="focus-map" data-id="${item.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                      <i data-lucide="crosshair" class="w-3 h-3"></i>
+                      <span>地圖定位</span>
+                    </button>
+                    <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition">
+                      <span>Naver Map 導航 ↗</span>
+                    </a>
+                    <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold transition">
+                      <span>Google Maps ↗</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Map Markers
+      markersLayer.clearLayers();
+      markerRefs = {};
+      const bounds = [];
+
+      items.forEach((item, idx) => {
+        const lat = item.lat || (AREA_COORDS[item.area] ? AREA_COORDS[item.area][0] : 37.5635);
+        const lng = item.lng || (AREA_COORDS[item.area] ? AREA_COORDS[item.area][1] : 126.9845);
+        const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['景點'];
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-marker" style="background-color:${catStyle.color}">${idx + 1}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const marker = L.marker([lat, lng], { icon }).addTo(markersLayer);
+        const naverUrl = `https://map.naver.com/p/search/${encodeURIComponent(item.query || item.name)}`;
+        marker.bindPopup(`
+          <div style="min-width:190px">
+            <div style="font-size:11px;color:#e11d48;font-weight:700">${escapeHtml(item.time)} · ${escapeHtml(item.area)}</div>
+            <div style="font-size:13px;font-weight:700;margin:2px 0 4px">${escapeHtml(item.name)}</div>
+            <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#059669;font-weight:600;text-decoration:underline">開 Naver Map 導航 ↗</a>
+          </div>
+        `);
+        markerRefs[item.id] = { marker, lat, lng };
+        bounds.push([lat, lng]);
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAll() {
+      renderDayTabs();
+      renderCategoryFilters();
+      renderListAndMap();
+      renderWishlistTracker();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openStopModal(stopId = null) {
+      const modal = document.getElementById('stop-modal');
+      const form = document.getElementById('stop-form');
+      form.reset();
+
+      if (stopId) {
+        const item = itinerary.find(i => i.id === stopId);
+        if (!item) return;
+        document.getElementById('modal-title').textContent = '編輯行程項目';
+        document.getElementById('form-stop-id').value = item.id;
+        document.getElementById('form-day').value = item.day;
+        document.getElementById('form-time').value = item.time;
+        document.getElementById('form-name').value = item.name;
+        document.getElementById('form-category').value = item.category;
+        document.getElementById('form-area').value = item.area;
+        document.getElementById('form-query').value = item.query || '';
+        document.getElementById('form-notes').value = item.notes || '';
+      } else {
+        document.getElementById('modal-title').textContent = '新增行程項目';
+        document.getElementById('form-stop-id').value = '';
+        document.getElementById('form-day').value = activeDay === 'all' ? 'day1' : activeDay;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStopModal() {
+      const modal = document.getElementById('stop-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleCardAction(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const idx = itinerary.findIndex(i => i.id === id);
+      if (idx === -1) return;
+
+      if (action === 'toggle-done') {
+        itinerary[idx].done = !itinerary[idx].done;
+        saveItinerary();
+        renderAll();
+      } else if (action === 'edit') {
+        openStopModal(id);
+      } else if (action === 'delete') {
+        itinerary.splice(idx, 1);
+        saveItinerary();
+        renderAll();
+        showToast('已刪除該行程項目');
+      } else if (action === 'move-up' || action === 'move-down') {
+        const targetDay = itinerary[idx].day;
+        const dayIndices = itinerary
+          .map((item, i) => (item.day === targetDay ? i : -1))
+          .filter(i => i !== -1);
+        const pos = dayIndices.indexOf(idx);
+        const swapPos = action === 'move-up' ? pos - 1 : pos + 1;
+        if (swapPos >= 0 && swapPos < dayIndices.length) {
+          const j = dayIndices[swapPos];
+          [itinerary[idx], itinerary[j]] = [itinerary[j], itinerary[idx]];
+          saveItinerary();
+          renderAll();
+        }
+      } else if (action === 'focus-map') {
+        const ref = markerRefs[id];
+        if (ref) {
+          map.flyTo([ref.lat, ref.lng], 15, { duration: 0.6 });
+          ref.marker.openPopup();
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadItinerary();
+      initMap();
+      renderAll();
+
+      document.getElementById('itinerary-list').addEventListener('click', handleCardAction);
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderListAndMap();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btn-add-stop').addEventListener('click', () => openStopModal());
+      document.getElementById('btn-close-modal').addEventListener('click', closeStopModal);
+      document.getElementById('btn-cancel-modal').addEventListener('click', closeStopModal);
+
+      document.getElementById('stop-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('form-stop-id').value;
+        const day = document.getElementById('form-day').value;
+        const time = document.getElementById('form-time').value.trim();
+        const name = document.getElementById('form-name').value.trim();
+        const category = document.getElementById('form-category').value;
+        const area = document.getElementById('form-area').value;
+        const query = document.getElementById('form-query').value.trim() || name;
+        const notes = document.getElementById('form-notes').value.trim();
+        const coords = AREA_COORDS[area] || [37.5635, 126.9845];
+        // Slight offset so markers in same district don't overlap identically
+        const jitterLat = coords[0] + (Math.random() - 0.5) * 0.003;
+        const jitterLng = coords[1] + (Math.random() - 0.5) * 0.003;
+
+        if (id) {
+          const idx = itinerary.findIndex(i => i.id === id);
+          if (idx !== -1) {
+            const areaChanged = itinerary[idx].area !== area;
+            itinerary[idx] = {
+              ...itinerary[idx],
+              day, time, name, category, area, query, notes,
+              lat: areaChanged ? jitterLat : itinerary[idx].lat,
+              lng: areaChanged ? jitterLng : itinerary[idx].lng
+            };
+          }
+          showToast('已更新行程項目');
+        } else {
+          itinerary.push({
+            id: 'custom-' + Date.now(),
+            day, time, name, category, area,
+            lat: jitterLat,
+            lng: jitterLng,
+            query, notes, done: false
+          });
+          activeDay = day;
+          showToast('已新增行程項目');
+        }
+
+        saveItinerary();
+        closeStopModal();
+        renderAll();
+      });
+
+      document.getElementById('btn-fit-map').addEventListener('click', () => {
+        const items = getFilteredItems();
+        const bounds = items.map(i => [i.lat || 37.5635, i.lng || 126.9845]);
+        if (bounds.length > 0) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      });
+
+      document.getElementById('btn-reset-default').addEventListener('click', () => {
+        itinerary = JSON.parse(JSON.stringify(DEFAULT_ITINERARY));
+        saveItinerary();
+        renderAll();
+        showToast('已重設為預設建議行程');
+      });
+
+      // Flight & Hotel Modal
+      const infoModal = document.getElementById('info-modal');
+      document.getElementById('btn-flight-info').addEventListener('click', () => {
+        infoModal.classList.remove('hidden');
+        infoModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-info').addEventListener('click', () => {
+        infoModal.classList.add('hidden');
+        infoModal.classList.remove('flex');
+      });
+
+      // Export Modal
+      const exportModal = document.getElementById('export-modal');
+      document.getElementById('btn-export').addEventListener('click', () => {
+        document.getElementById('export-textarea').value = JSON.stringify(itinerary, null, 2);
+        document.getElementById('copy-status').textContent = '';
+        exportModal.classList.remove('hidden');
+        exportModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-export').addEventListener('click', () => {
+        exportModal.classList.add('hidden');
+        exportModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-copy-json').addEventListener('click', () => {
+        const ta = document.getElementById('export-textarea');
+        ta.select();
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(ta.value).catch(() => {});
+          copied = true;
+        }
+        try {
+          document.execCommand('copy');
+          copied = true;
+        } catch (e) {}
+        document.getElementById('copy-status').textContent = copied ? '已複製到剪貼簿！' : '請手動全選複製';
+      });
+
+      document.getElementById('btn-download-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(itinerary, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'seoul_trip_2026.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    });
+  </script>
+</body>
+</html>
