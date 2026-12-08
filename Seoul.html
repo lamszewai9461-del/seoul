@@ -64,7 +64,7 @@
         </button>
         <button id="btn-export" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/85 hover:bg-white text-xs font-semibold text-[#4A3842] border border-[#EBD5DF] shadow-2xs transition">
           <i data-lucide="share-2" class="w-3.5 h-3.5 text-[#14B8A6]"></i>
-          <span>匯出／備份</span>
+          <span>匯出／匯入</span>
         </button>
         <button id="btn-add-stop" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F47296] hover:bg-[#E05780] text-xs font-semibold text-white shadow-xs transition">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -319,13 +319,17 @@
   <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#3D2C35]/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-xl border border-[#F2DFE6] overflow-hidden">
       <div class="px-5 py-4 border-b border-[#F7EAEF] bg-[#CCFBF1]/50 flex items-center justify-between">
-        <h3 class="text-base font-bold text-[#3D2C35]">匯出／備份行程資料</h3>
+        <h3 class="text-base font-bold text-[#3D2C35]">匯出／匯入行程同步</h3>
         <button id="btn-close-export" class="p-1 rounded-lg text-[#8A6D7B] hover:text-[#3D2C35] hover:bg-white/70">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="p-5 space-y-3 text-xs">
-        <p class="text-[#5E4954]">你嘅修改會自動儲存在呢個瀏覽器。如果想備份或者將改完嘅行程傳返俾我再幫你優化，可以複製以下 JSON 資料：</p>
+      <div class="px-5 pt-3 border-b border-[#F7EAEF] flex gap-2 text-xs">
+        <button id="tab-export-mode" class="px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-[#14B8A6] text-[#0F766E] bg-[#F0FDFA]">匯出備份</button>
+        <button id="tab-import-mode" class="px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-transparent text-[#7D6370] hover:text-[#3D2C35]">匯入還原 (.json)</button>
+      </div>
+      <div id="panel-export" class="p-5 space-y-3 text-xs">
+        <p class="text-[#5E4954]">你嘅修改會自動儲存在呢個瀏覽器。如果想將電話／電腦嘅行程同步去另一部機，可以下載 <code class="px-1 py-0.5 bg-[#FDF2F6] rounded">.json</code> 檔或者複製以下資料：</p>
         <textarea id="export-textarea" rows="8" readonly class="w-full p-3 font-mono text-[11px] bg-[#FFFAFC] border border-[#EED8E0] rounded-xl focus:outline-none"></textarea>
         <div class="flex items-center justify-between gap-2">
           <span id="copy-status" class="text-[#0D9488] font-semibold"></span>
@@ -333,6 +337,19 @@
             <button id="btn-copy-json" class="px-4 py-2 bg-[#3D2C35] hover:bg-[#2A1D24] text-white font-semibold rounded-xl transition">複製全部</button>
             <button id="btn-download-json" class="px-4 py-2 bg-[#14B8A6] hover:bg-[#0D9488] text-white font-semibold rounded-xl transition">下載 .json</button>
           </div>
+        </div>
+      </div>
+      <div id="panel-import" class="p-5 space-y-3 text-xs hidden">
+        <p class="text-[#5E4954]">揀選你之前匯出嘅 <code class="px-1 py-0.5 bg-[#FDF2F6] rounded">seoul_trip_2026.json</code> 檔案，或者直接貼上 JSON 文字，即可同步取代目前行程：</p>
+        <label class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl border-2 border-dashed border-[#99F6E4] bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-[#0F766E] font-semibold cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span id="import-file-label">揀選 .json 檔案匯入</span>
+          <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <textarea id="import-textarea" rows="6" placeholder="或者直接貼上複製出嚟嘅 JSON 內容..." class="w-full p-3 font-mono text-[11px] bg-[#FFFAFC] border border-[#EED8E0] rounded-xl focus:outline-none focus:border-[#14B8A6]"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <span id="import-status" class="text-[#E05780] font-semibold"></span>
+          <button id="btn-confirm-import" class="px-4 py-2 bg-[#F47296] hover:bg-[#E05780] text-white font-semibold rounded-xl shadow-xs transition">確認匯入行程</button>
         </div>
       </div>
     </div>
@@ -1092,13 +1109,85 @@
         infoModal.classList.remove('flex');
       });
 
-      // Export Modal
+      // Export & Import Modal
       const exportModal = document.getElementById('export-modal');
+      const tabExportMode = document.getElementById('tab-export-mode');
+      const tabImportMode = document.getElementById('tab-import-mode');
+      const panelExport = document.getElementById('panel-export');
+      const panelImport = document.getElementById('panel-import');
+
+      function switchSyncTab(mode) {
+        if (mode === 'export') {
+          panelExport.classList.remove('hidden');
+          panelImport.classList.add('hidden');
+          tabExportMode.className = 'px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-[#14B8A6] text-[#0F766E] bg-[#F0FDFA]';
+          tabImportMode.className = 'px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-transparent text-[#7D6370] hover:text-[#3D2C35]';
+        } else {
+          panelImport.classList.remove('hidden');
+          panelExport.classList.add('hidden');
+          tabImportMode.className = 'px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-[#F47296] text-[#BE3E65] bg-[#FFF0F5]';
+          tabExportMode.className = 'px-3.5 py-2 font-semibold rounded-t-xl border-b-2 border-transparent text-[#7D6370] hover:text-[#3D2C35]';
+        }
+      }
+
+      tabExportMode.addEventListener('click', () => switchSyncTab('export'));
+      tabImportMode.addEventListener('click', () => switchSyncTab('import'));
+
+      function applyImportedJson(rawText) {
+        const statusEl = document.getElementById('import-status');
+        try {
+          const parsed = JSON.parse(rawText);
+          if (!Array.isArray(parsed) || parsed.length === 0) {
+            statusEl.textContent = '格式唔啱：請確保係有效嘅行程清單 JSON。';
+            return;
+          }
+          const valid = parsed.every(item => item && typeof item.name === 'string' && typeof item.day === 'string');
+          if (!valid) {
+            statusEl.textContent = '資料缺少必要欄位 (name / day)，請檢查檔案。';
+            return;
+          }
+          itinerary = parsed;
+          saveItinerary();
+          renderAll();
+          exportModal.classList.add('hidden');
+          exportModal.classList.remove('flex');
+          showToast(`已成功匯入行程（共 ${itinerary.length} 項）！`);
+        } catch (err) {
+          statusEl.textContent = 'JSON 解析失敗，請確認內容完整冇截斷。';
+        }
+      }
+
+      document.getElementById('import-file-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        document.getElementById('import-file-label').textContent = `已揀選：${file.name}`;
+        document.getElementById('import-status').textContent = '';
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('import-textarea').value = ev.target.result || '';
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      document.getElementById('btn-confirm-import').addEventListener('click', () => {
+        const raw = document.getElementById('import-textarea').value.trim();
+        if (!raw) {
+          document.getElementById('import-status').textContent = '請先揀選 .json 檔案或貼上 JSON 文字。';
+          return;
+        }
+        applyImportedJson(raw);
+      });
+
       document.getElementById('btn-export').addEventListener('click', () => {
         document.getElementById('export-textarea').value = JSON.stringify(itinerary, null, 2);
         document.getElementById('copy-status').textContent = '';
+        document.getElementById('import-status').textContent = '';
+        document.getElementById('import-textarea').value = '';
+        document.getElementById('import-file-label').textContent = '揀選 .json 檔案匯入';
+        switchSyncTab('export');
         exportModal.classList.remove('hidden');
         exportModal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
       });
       document.getElementById('btn-close-export').addEventListener('click', () => {
         exportModal.classList.add('hidden');
